@@ -1,9 +1,4 @@
-
-import {
-  Injectable,
-  BadRequestException,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { Injectable, BadRequestException, InternalServerErrorException } from '@nestjs/common';
 import { SqliteService } from '../database/sqlite.service';
 import { UsersService } from '../users/users.service';
 import { GamesService } from '../games/games.service';
@@ -18,13 +13,10 @@ export class TransactionsService {
     private readonly gameKeyService: GameKeyService,
   ) {}
 
-  async purchase(
-    body: any,
-  ): Promise<{ transactionId: number; game: string; keyCode: string }> {
+  async purchase(body: any): Promise<{ transactionId: number; game: string; key: string }> {
     if (!body || !body.userId || typeof body.userId !== 'number') {
       throw new BadRequestException('Valid userId is required');
     }
-
     if (!body.gameId || typeof body.gameId !== 'number') {
       throw new BadRequestException('Valid gameId is required');
     }
@@ -39,36 +31,24 @@ export class TransactionsService {
     await this.sqliteService.exec('BEGIN TRANSACTION');
 
     try {
-      // 4. Find available game key
-      const availableKey =
-        await this.gameKeyService.findAvailableKeyForGame(body.gameId);
+      // 4. Find one available game key
+      const availableKey = await this.gameKeyService.findAvailableKeyForGame(body.gameId);
 
-      // 5. Reject if stock is empty
+      // 5. If no key exists, rollback and reject
       if (!availableKey) {
-        throw new BadRequestException(
-          'No available game keys remaining for this game',
-        );
+        await this.sqliteService.exec('ROLLBACK');
+        throw new BadRequestException('No available game keys remaining for this game');
       }
 
-      // 6. Create transaction record
+      // 6. Create transaction row
       const createdAt = new Date().toISOString();
-
       const txResult = await this.sqliteService.run(
-        `INSERT INTO transactions
-        (user_id, game_id, game_key_id, price, created_at)
-        VALUES (?, ?, ?, ?, ?)`,
-        [
-          body.userId,
-          body.gameId,
-          availableKey.id,
-          game.price,
-          createdAt,
-        ],
+        'INSERT INTO transactions (user_id, game_id, game_key_id, price, created_at) VALUES (?, ?, ?, ?, ?)',
+        [body.userId, body.gameId, availableKey.id, game.price, createdAt]
       );
-
       const transactionId = txResult.lastID;
 
-      // 7. Update key status
+      // 7. Mark key AVAILABLE -> SOLD
       await this.gameKeyService.markKeyAsSold(availableKey.id);
 
       // 8. Commit transaction
@@ -77,32 +57,28 @@ export class TransactionsService {
       return {
         transactionId,
         game: game.name,
-        keyCode: availableKey.key_code,
+        key: availableKey.key_code,
       };
     } catch (err) {
-      // Rollback if anything fails
+      // Ensure transaction is rolled back on unexpected error
       try {
         await this.sqliteService.exec('ROLLBACK');
-      } catch {
-        // Ignore rollback failure
+      } catch (rollbackErr) {
+        // Ignore rollback failure if transaction already ended
       }
 
       if (err instanceof BadRequestException) {
         throw err;
       }
-
-      throw new InternalServerErrorException(
-        `Purchase transaction failed: ${err.message}`,
-      );
+      throw new InternalServerErrorException(`Purchase transaction failed: ${err.message}`);
     }
   }
 
   async getTransactionsByUserId(userId: number): Promise<any[]> {
     await this.usersService.findById(userId);
 
-    const rows = await this.sqliteService.all<any>(
-      `
-      SELECT
+    const rows = await this.sqliteService.all<any>(`
+      SELECT 
         t.id as transaction_id,
         t.user_id,
         t.price,
@@ -117,9 +93,7 @@ export class TransactionsService {
       JOIN game_keys k ON t.game_key_id = k.id
       WHERE t.user_id = ?
       ORDER BY t.created_at DESC
-      `,
-      [userId],
-    );
+    `, [userId]);
 
     return rows.map((r) => ({
       transactionId: r.transaction_id,

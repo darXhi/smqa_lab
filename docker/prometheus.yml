@@ -1,0 +1,19 @@
+# Same as ../prometheus.yml, but for Prometheus running inside Docker:
+# "localhost" inside a container is the container itself, so the NestJS app
+# running on your machine is reached through host.docker.internal.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: "boonese-gaming"
+    scrape_interval: 5s
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["host.docker.internal:3030"]
+        labels:
+          service: "boonese-gaming-backend"

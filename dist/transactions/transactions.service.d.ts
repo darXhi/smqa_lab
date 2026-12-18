@@ -11,7 +11,7 @@ export declare class TransactionsService {
     purchase(body: any): Promise<{
         transactionId: number;
         game: string;
-        keyCode: string;
+        key: string;
     }>;
     getTransactionsByUserId(userId: number): Promise<any[]>;
 }

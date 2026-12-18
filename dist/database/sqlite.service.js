@@ -46,7 +46,7 @@ const path = __importStar(require("path"));
 let SqliteService = class SqliteService {
     db;
     async onModuleInit() {
-        const dbPath = path.resolve(process.cwd(), 'boonese-gamestore.sqlite');
+        const dbPath = process.env.DB_PATH || path.resolve(process.cwd(), 'boonese-gamestore.sqlite');
         this.db = new (sqlite3.verbose().Database)(dbPath);
         await this.initTables();
         await this.seedData();

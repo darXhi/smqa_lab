@@ -7,7 +7,7 @@ export class SqliteService implements OnModuleInit, OnModuleDestroy {
   private db: sqlite3.Database;
 
   async onModuleInit() {
-    const dbPath = path.resolve(process.cwd(), 'boonese-gamestore.sqlite');
+    const dbPath = process.env.DB_PATH || path.resolve(process.cwd(), 'boonese-gamestore.sqlite');
     this.db = new (sqlite3.verbose().Database)(dbPath);
     await this.initTables();
     await this.seedData();

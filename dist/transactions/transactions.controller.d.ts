@@ -5,7 +5,7 @@ export declare class TransactionsController {
     purchaseGame(body: any): Promise<{
         transactionId: number;
         game: string;
-        keyCode: string;
+        key: string;
     }>;
     getUserTransactions(userId: string): Promise<any[]>;
 }

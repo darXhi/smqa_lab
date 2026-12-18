@@ -1,0 +1,20 @@
+# Prometheus configuration for Boonese Gaming
+# Run: prometheus --config.file=prometheus.yml   (UI at http://localhost:9090)
+global:
+  scrape_interval: 5s # Scrape every 5 seconds
+  evaluation_interval: 5s
+
+scrape_configs:
+  # Prometheus scraping itself
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Boonese Gaming NestJS backend -> http://localhost:3030/metrics
+  - job_name: "boonese-gaming"
+    scrape_interval: 5s
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["localhost:3030"]
+        labels:
+          service: "boonese-gaming-backend"

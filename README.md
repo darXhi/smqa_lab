@@ -1,98 +1,184 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Boonese Gaming – QA & Performance Project (COSC6102)
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Boonese Gaming adalah marketplace key game digital berbasis **NestJS + SQLite**. Project ini menguji
+dan memonitor aplikasi tersebut sesuai soal AOL Software Metrics and Quality Assurance:
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+| Task | Tool | File |
+|---|---|---|
+| 1. Unit Testing | Jest + Supertest | `src/transactions/transactions.spec.ts` |
+| 2. Load Testing | Grafana k6 | `test-load.js` |
+| 3. Telemetry Metrics | prom-client + Prometheus | `src/metrics/`, `prometheus.yml` |
+| 4. Dashboard | Grafana OSS | `boonese-gaming-dashboard.json` |
 
-## Description
+## Struktur Project
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
-
-```bash
-$ npm install
+```
+boonese-gamestore/
+├── test-load.js                   # Script load test k6 (Task 2)
+├── boonese-gaming-dashboard.json  # Export dashboard Grafana (Task 4)
+├── prometheus.yml                 # Konfigurasi scrape Prometheus (Task 3)
+├── package.json
+├── docker-compose.yml             # (Opsional) Prometheus + Grafana + k6 via Docker
+├── docker/                        # (Opsional) Config khusus Docker
+│   ├── prometheus.yml
+│   └── grafana/provisioning/datasources/datasource.yml
+└── src/
+    ├── transactions/transactions.spec.ts  # Unit test Jest (Task 1)
+    ├── metrics/                           # Endpoint /metrics (Task 3)
+    └── ...                                # Source code aplikasi
 ```
 
-## Compile and run the project
+## Software
+
+NodeJS 22.16.0, NestJS 11.0.12, Grafana k6 2.0.0, Prometheus 3.12.0, Grafana OSS 13.0.2,
+Google Chrome. Library tambahan: `prom-client` (untuk endpoint `/metrics`).
+
+---
+
+## Langkah Umum (wajib, untuk kedua cara)
+
+Semua perintah dijalankan dari root folder project.
+
+### 1. Install dependency
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm install
 ```
 
-## Run tests
+### 2. Task 1 – Unit Testing (Jest)
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm run test
 ```
 
-## Deployment
+Hasil yang diharapkan: semua test **passed**. Test memakai database SQLite in-memory yang di-seed ulang
+setiap test, sehingga file `boonese-gamestore.sqlite` tidak ikut berubah.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+| Skenario | Request | Ekspektasi |
+|---|---|---|
+| A. Successful Purchase | `POST /transactions/purchase` `{ userId: 2, gameId: 1 }` | 201, `key` ada di response, status key di DB = `SOLD` |
+| B. Out of Stock | Request yang sama setelah semua key game 1 di-set `SOLD` | 400, jumlah baris tabel `transactions` tidak bertambah |
+| C. Not Found Game | `GET /games/9999` (dan purchase game 9999) | 404 |
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### 3. Jalankan aplikasi
+
+Buka terminal baru dan biarkan tetap berjalan:
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+npm run start:dev
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+- Aplikasi: http://localhost:3030
+- Raw metrics Prometheus: http://localhost:3030/metrics
 
-## Resources
+Setelah aplikasi berjalan, lanjutkan dengan **salah satu** cara di bawah: **Cara A (tanpa Docker)**
+atau **Cara B (dengan Docker)**.
 
-Check out a few resources that may come in handy when working with NestJS:
+---
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+## Cara A – Tanpa Docker (Prometheus, Grafana, k6 di-install di komputer)
 
-## Support
+Pastikan `prometheus`, `k6`, dan Grafana sudah ter-install. Di Windows, jika perintah `prometheus` / `k6`
+tidak dikenali, panggil dengan path lengkap ke file `.exe`-nya (contoh:
+`& "C:\prometheus-3.12.0.windows-amd64\prometheus.exe" ...`) atau tambahkan foldernya ke PATH.
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+### A1. Task 3 – Prometheus
 
-## Stay in touch
+```bash
+prometheus --config.file=prometheus.yml
+```
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+- Prometheus UI: http://localhost:9090
+- Cek http://localhost:9090/targets → job `boonese-gaming` harus **UP**
+- Scrape interval: **5 detik**, target `localhost:3030/metrics`
 
-## License
+### A2. Task 2 – Load Testing (k6)
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+```bash
+k6 run test-load.js
+```
+
+### A3. Task 4 – Grafana
+
+1. Jalankan Grafana, lalu buka http://localhost:3000 (default login `admin` / `admin`).
+2. **Connections → Data sources → Add data source → Prometheus**, URL `http://localhost:9090`
+   → **Save & test**.
+3. **Dashboards → New → Import** → upload `boonese-gaming-dashboard.json` → pilih data source
+   Prometheus → **Import**.
+
+---
+
+## Cara B – Dengan Docker (tanpa install Prometheus, Grafana, k6)
+
+Membutuhkan **Docker Desktop** yang sudah menyala. Aplikasi NestJS tetap dijalankan di komputer
+(`npm run start:dev`, langkah 3). Docker hanya menjalankan Prometheus, Grafana, dan k6 dengan versi
+yang sama seperti soal.
+
+### B1. Task 3 – Prometheus (+ Grafana)
+
+```bash
+docker compose up -d
+```
+
+Perintah ini berjalan di background, jadi URL tidak tercetak di terminal. Gunakan URL berikut:
+
+- Prometheus UI: http://localhost:9090 → cek `/targets`, job `boonese-gaming` harus **UP**
+- Grafana: http://localhost:3000 (login `admin` / `admin`)
+
+> Di dalam container, `localhost` berarti container itu sendiri. Karena itu Prometheus versi Docker
+> memakai `docker/prometheus.yml` dengan target `host.docker.internal:3030`. Isinya sama dengan
+> `prometheus.yml` di root (scrape interval 5 detik). Jika salah satu diubah, ubah juga yang lain.
+
+### B2. Task 2 – Load Testing (k6)
+
+```bash
+docker compose run --rm k6
+```
+
+### B3. Task 4 – Grafana
+
+Grafana sudah otomatis terhubung ke Prometheus (data source **Prometheus**).
+
+1. Buka http://localhost:3000 dan login `admin` / `admin`.
+2. **Dashboards → New → Import** → upload `boonese-gaming-dashboard.json` → pilih data source
+   **Prometheus** → **Import**.
+
+### Perintah Docker lain
+
+```bash
+docker compose ps                    # lihat container & port yang berjalan
+docker compose logs -f prometheus    # lihat log Prometheus (Ctrl+C untuk keluar)
+docker compose restart prometheus    # setelah mengubah docker/prometheus.yml
+docker compose down                  # matikan semua container
+```
+
+---
+
+## Detail Task 2 – Load Testing (`test-load.js`)
+
+| Bagian | Konfigurasi |
+|---|---|
+| Stages | 0 → 50 VUs (15s), tahan 50 VUs (30s), 50 → 0 VUs (15s) |
+| Thresholds | `http_req_duration: p(95)<250` (ms), `http_req_failed: rate<0.02` |
+| Skenario | Setiap VU memanggil `GET /games`, lalu `sleep(0.5)` |
+
+Hasil yang diharapkan: kedua threshold bertanda ✓ di bagian **THRESHOLDS** pada output k6.
+
+## Detail Task 3 – Metric Service
+
+`src/metrics/metrics.service.ts` memakai `prom-client` untuk mengumpulkan default metrics Node.js
+dan `metrics.controller.ts` mengeksposnya di `GET /metrics`. Metrics yang dipakai dashboard:
+
+- `process_resident_memory_bytes`: penggunaan memori
+- `process_start_time_seconds`: waktu proses dimulai (untuk uptime)
+- `process_cpu_seconds_total`: total waktu CPU yang dipakai proses
+
+## Detail Task 4 – Panel Dashboard
+
+| Panel | Visualisasi | Query PromQL | Unit |
+|---|---|---|---|
+| Memory Usage | Gauge | `process_resident_memory_bytes / 1024 / 1024` | MB |
+| Process Uptime | Stat | `time() - process_start_time_seconds` | durasi (hari, jam, menit, detik) |
+| System CPU Usage | Time series | `rate(process_cpu_seconds_total[1m]) * 100` | % |
+
+Tips: jalankan k6 sambil membuka dashboard agar grafik CPU dan memori terlihat bergerak.

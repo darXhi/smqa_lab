@@ -39,32 +39,25 @@ let TransactionsService = class TransactionsService {
         try {
             const availableKey = await this.gameKeyService.findAvailableKeyForGame(body.gameId);
             if (!availableKey) {
+                await this.sqliteService.exec('ROLLBACK');
                 throw new common_1.BadRequestException('No available game keys remaining for this game');
             }
             const createdAt = new Date().toISOString();
-            const txResult = await this.sqliteService.run(`INSERT INTO transactions
-        (user_id, game_id, game_key_id, price, created_at)
-        VALUES (?, ?, ?, ?, ?)`, [
-                body.userId,
-                body.gameId,
-                availableKey.id,
-                game.price,
-                createdAt,
-            ]);
+            const txResult = await this.sqliteService.run('INSERT INTO transactions (user_id, game_id, game_key_id, price, created_at) VALUES (?, ?, ?, ?, ?)', [body.userId, body.gameId, availableKey.id, game.price, createdAt]);
             const transactionId = txResult.lastID;
             await this.gameKeyService.markKeyAsSold(availableKey.id);
             await this.sqliteService.exec('COMMIT');
             return {
                 transactionId,
                 game: game.name,
-                keyCode: availableKey.key_code,
+                key: availableKey.key_code,
             };
         }
         catch (err) {
             try {
                 await this.sqliteService.exec('ROLLBACK');
             }
-            catch {
+            catch (rollbackErr) {
             }
             if (err instanceof common_1.BadRequestException) {
                 throw err;
@@ -75,7 +68,7 @@ let TransactionsService = class TransactionsService {
     async getTransactionsByUserId(userId) {
         await this.usersService.findById(userId);
         const rows = await this.sqliteService.all(`
-      SELECT
+      SELECT 
         t.id as transaction_id,
         t.user_id,
         t.price,
@@ -90,7 +83,7 @@ let TransactionsService = class TransactionsService {
       JOIN game_keys k ON t.game_key_id = k.id
       WHERE t.user_id = ?
       ORDER BY t.created_at DESC
-      `, [userId]);
+    `, [userId]);
         return rows.map((r) => ({
             transactionId: r.transaction_id,
             userId: r.user_id,
